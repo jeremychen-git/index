@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMC 射頻傳導抗擾度｜互動波形</title><style>
+:root{color-scheme:light dark;--bg:#edf3f9;--ink:#172b44;--paper:#fff;--line:#8599ad;--accent:#1754a2;--btn:#fff;--blue:#006487;--orange:#914100}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:clamp(12px,4vw,36px)}h1{font-size:clamp(1.35rem,4vw,2rem);line-height:1.25}h2{font-size:1.25rem}.panel{padding:clamp(10px,3vw,22px);background:var(--paper);border-radius:16px}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin-bottom:12px}label{display:grid;gap:3px;align-content:start;min-width:0;font-size:.88rem;font-weight:650}input,select,button{box-sizing:border-box;min-height:44px;border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--paper);color:var(--ink);font:inherit}input,select{width:100%;min-width:0}button{cursor:pointer}button:first-child{background:var(--accent);color:var(--btn);border-color:transparent}:is(input,select,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}svg{display:block;width:100%;height:auto;background:#091a29;border-radius:10px}svg text{fill:#e2eef7;font:14px system-ui,sans-serif}.grid{fill:none;stroke:#304d64}.center{fill:none;stroke:#819bae;stroke-dasharray:4 4}.supply{fill:none;stroke:#7bddff;stroke-width:2}.rf{fill:none;stroke:#ffb660;stroke-width:1.7}.envelope{fill:#ffb660;fill-opacity:.24;stroke:#ffb660;stroke-width:1.1}.buttons,.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}.legend,.note{font-size:.9rem}.legend span:first-child{color:var(--blue)}.legend span:last-child{color:var(--orange)}[role=status]{min-height:3em}li{margin-bottom:.55em}@media(prefers-color-scheme:dark){:root{--bg:#172437;--ink:#eff5ff;--paper:#24354a;--line:#8198ae;--accent:#9accff;--btn:#162539;--blue:#8adeff;--orange:#ffc37e}}
+.manual{margin-top:16px}.manual h2{margin-top:0}.manual dt{font-weight:700;margin-top:.85rem}.manual dd{margin:0 0 .45rem}.manual ul{padding-inline-start:1.35rem}#sweep-panel fieldset{margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:8px;min-width:0}#sweep-panel fieldset .controls{margin-bottom:0}#sweep-panel progress{width:100%;accent-color:var(--accent)}button:disabled{opacity:.55;cursor:not-allowed}</style></head><body><main><h1>射頻傳導抗擾度｜互動波形</h1><p>用溫控器做例子：看看射頻（RF）干擾經 CDN 加到電源線後，受測設備（EUT）端的波形如何改變。</p>
+<section class="panel" aria-labelledby="scope"><h2 id="scope">虛擬示波器</h2><div class="controls">
+<label>觀察位置<select id="node"><option value="eut">EUT｜溫控器電源端</option><option value="rf">CDN｜RF 輸入端</option><option value="mains">Mains｜市電端</option></select></label>
+<label>RF 干擾<select id="rf"><option value="on">開</option><option value="off">關</option></select></label>
+<label>載波頻率（MHz）<input id="fc" type="number" min="0.15" max="80" step="any" value="1" inputmode="decimal"></label>
+<label>AM 調變頻率（kHz）<input id="fm" type="number" min="0.1" max="5" step="any" value="1" inputmode="decimal"></label>
+<label>AM 調變深度（%）<input id="depth" type="number" min="0" max="100" step="any" value="80" inputmode="decimal"></label>
+<label>時間窗<select id="time"><option value="am">2 ms｜看 AM 包絡</option><option value="carrier">固定 10 µs｜比較載波週數</option><option value="auto">自動放大｜顯示 10 個載波週期</option><option value="supply">20 ms｜看市電</option></select></label>
+</div><svg viewBox="0 0 440 224" role="img" aria-label="虛擬示波器，橫軸為時間，縱軸為示意振幅。藍線是正常供電，橘線是含干擾的波形，橘色帶是快速振盪的振幅範圍。">
+<path class="grid" d="M28 27H412V180H28Z M28 65H412 M28 142H412 M66.4 27V180 M104.8 27V180 M143.2 27V180 M181.6 27V180 M258.4 27V180 M296.8 27V180 M335.2 27V180 M373.6 27V180"/><path class="center" d="M28 104H412 M220 27V180"/><path class="envelope" id="band"/><path class="supply" id="base"/><path class="rf" id="trace"/><text x="28" y="19">示意振幅</text><text x="28" y="206">0</text><text x="412" y="206" text-anchor="end" id="axis">2 ms</text></svg>
+<p class="legend"><span>藍線：正常供電</span><span>橘色：含 RF 的波形或振幅範圍</span></p><div class="buttons"><button id="play" type="button">播放</button><button id="reset" type="button">重設</button></div><p role="status" id="status"></p><noscript>此動畫需要啟用瀏覽器的 JavaScript。</noscript></section>
+<section aria-labelledby="guide"><h2 id="guide">使用說明</h2><ol>
+<li><strong>播放與暫停：</strong>按「播放」，波形會連續移動，調整參數不必重新播放。按「暫停」可停格觀察；「重設」會回到預設值並暫停。</li>
+<li><strong>比較有無干擾：</strong>選「EUT｜溫控器電源端」及「20 ms」，將 RF 干擾切到「關」再切回「開」。藍色供電始終存在，打開 RF 後，橘色干擾疊在同一條供電路徑上。</li>
+<li><strong>比較載波頻率：</strong>選「CDN｜RF 輸入端」及「固定 10 µs」，把載波從 1 MHz 調到 2 MHz。畫面會從約 10 個週期變成 20 個週期。若波形太密，切到「自動放大」可看清 10 個週期。</li>
+<li><strong>看振幅調變（AM）：</strong>保持在「CDN｜RF 輸入端」，切到「2 ms」。把調變深度從 0% 改成 80%，橘色帶會從等寬變成一寬一窄。調變頻率決定寬窄變化的快慢；調變深度決定寬窄差多少。</li>
+<li><strong>切到市電端：</strong>CDN 也會減少 RF 往供電端傳回。為簡化畫面，這個模型在市電端只畫供電，不顯示殘餘 RF。</li>
+</ol><p class="note"><strong>教學模型：</strong>供電為 60 Hz；預設載波 1 MHz、AM 調變頻率 1 kHz、調變深度 80%。動畫已放慢，RF 振幅已放大。這不是實測波形、接線指引或合格判定依據。</p></section>
+<section class="panel manual" aria-labelledby="definitions">
+<h2 id="definitions">參數定義與設定範圍</h2>
+<dl>
+<dt>載波頻率 f<sub>c</sub>（MHz）</dt><dd>高頻干擾本身每秒振盪多少次。1 MHz = 每秒 100 萬次。設定範圍 0.15 至 80 MHz，預設 1 MHz。固定時間窗下，載波頻率越高，波形越密。</dd>
+<dt>AM 調變頻率 f<sub>m</sub>（kHz）</dt><dd>干擾振幅每秒變大、變小多少次，也就是包絡重複的速度。設定範圍 0.1 至 5 kHz，預設 1 kHz。1 kHz 的包絡每 1 ms 重複一次。</dd>
+<dt>AM 調變深度 m（%）</dt><dd>振幅變大、變小的程度。設定範圍 0 至 100%，預設 80%。0% 時振幅固定，並不是關掉 RF；80% 時，包絡由未調變載波振幅的 20% 到 180%；100% 時，包絡最低點降到零。若要停止注入干擾，請將「RF 干擾」切到「關」。</dd>
+<dt>時間窗</dt><dd>整個畫面從左到右涵蓋的模擬時間，不是每一格的時間，也不等於動畫播放速度。「20 ms」看 60 Hz 供電；「2 ms」看 AM 包絡；「固定 10 µs」比較載波週數；「自動放大」隨載波頻率調整時間窗，維持約 10 個週期。</dd>
+<dt>觀察位置與 RF 開關</dt><dd><strong>Mains</strong> 是市電供電端；<strong>CDN</strong> 是耦合／去耦合網路，將 RF 加到通往產品的供電路徑並減少干擾向供電端傳回；<strong>EUT</strong> 是受測設備，本例為溫控器。選「CDN｜RF 輸入端」只看注入訊號；選「EUT」則看供電與干擾疊加；「Mains」在此簡化模型中只看供電。RF 開關不會切斷市電。</dd>
+</dl>
+</section>
+<section class="panel manual" aria-labelledby="readout">
+<h2 id="readout">讀圖與操作提示</h2>
+<ul>
+<li><strong>先開啟檔案：</strong>下載後用瀏覽器開啟 HTML，無需網路。若預覽沒有動畫，請先存到本機再開啟，並確認瀏覽器允許 JavaScript。</li>
+<li><strong>分辨線和色帶：</strong>橫軸是時間，縱軸是示意振幅，沒有實測電壓刻度。藍線是正常供電。時間窗夠短時，橘線在 CDN 的 RF 端是干擾波形，在 EUT 端是供電加干擾後的總波形。載波太密時，橘色帶顯示振幅上下界，不代表另一條訊號。</li>
+<li><strong>停格與調整：</strong>按「暫停」可停格讀圖，也能在停格時改參數。清空輸入時會暫用上一個有效值；輸入超界時，離開欄位會調回最接近的允許值。</li>
+<li><strong>試試不同調變頻率：</strong>選「CDN｜RF 輸入端」及「2 ms」，保持 RF 開啟、深度 80%。把調變頻率從 1 kHz 改為 2 kHz，畫面中會從約 2 次包絡起伏變成約 4 次，但包絡的最大、最小振幅不變。</li>
+</ul>
+<p class="note">這些範圍是本教學模擬器的控制設定，不是各產品必須使用的測試條件。實驗室仍須依適用要求設定測試條件，觀察受測設備的功能，不能只靠畫面上的波形判定是否通過。</p>
+</section>
+<section class="panel manual" aria-labelledby="sweep-title" id="sweep-panel">
+<h2 id="sweep-title">逐點掃頻｜150 kHz 至 80 MHz</h2>
+<p>掃的是<strong>載波頻率</strong>。每個頻點的調變固定為 <strong>1 kHz 正弦波、80% AM</strong>。啟動後，上方示波器會同步顯示目前頻點；波形刻意放慢，但下方停留倒數以模擬器的實際播放秒數計算。</p>
+<fieldset id="sw-config"><legend>開始前的設定</legend><div class="controls">
+<label>步進比例（%）<input id="sw-step" type="number" min="0.5" max="1" step="any" value="1" aria-describedby="sw-step-help"></label>
+<label>EUT 所需反應時間（秒）<input id="sw-response" type="number" min="0" max="3600" step="any" value="0.5" aria-describedby="sw-dwell-help"></label>
+</div></fieldset>
+<p class="note" id="sw-step-help"><strong>步進：</strong>下一點 = 前一點 ×（1 + 步進比例）。例如前一點是 150 kHz、步進 1%，下一點是 151.5 kHz；最後一點縮短步距，正好到 80 MHz。1% 是原文上限；本工具另設 0.5% 的介面下限，並非原文要求。</p>
+<p class="note" id="sw-dwell-help"><strong>停留時間：</strong>取 0.5 秒與 EUT 執行及反應所需時間兩者中的較大值。例如 EUT 需要 2 秒，就每點至少停 2 秒。欄位預設 0.5 秒只是示範，不代表溫控器實際所需時間。</p>
+<fieldset><legend>RF 位準與耦合裝置</legend><div class="controls">
+<label>事先設定的 RF 位準（紀錄，含單位）<input id="sw-level" type="text" placeholder="填入已設定的位準與單位" maxlength="60" aria-describedby="sw-level-help"></label>
+<label>耦合裝置（紀錄）<input id="sw-device" type="text" value="CDN" maxlength="60" aria-describedby="sw-level-help"></label>
+</div></fieldset>
+<p class="note" id="sw-level-help">原文要求沿用位準設定程序建立的 RF 位準，必要時暫停，以調整 RF 位準或更換耦合裝置。這兩欄只供紀錄，不改變畫面振幅，也不模擬校準或不同耦合裝置的電氣特性。掃頻中如修改紀錄，會暫停並重新計算當前頻點的完整停留時間，按「繼續」後才重新倒數。</p>
+<div class="buttons"><button id="sw-go" type="button">開始全頻掃描</button><button id="sw-hold" type="button" disabled>暫停</button><button id="sw-stop" type="button" disabled>結束測試</button></div>
+<p id="sw-status" role="status">尚未開始。你可以先使用上方的手動模式。</p>
+<label>頻點進度<progress id="sw-progress" value="0" max="1"></progress></label><p id="sw-dwell" class="note"></p>
+<h3>敏感頻點｜獨立重測</h3>
+<p>例如已知的時脈頻率，或掃頻時發現可能造成誤動作的頻點。用下列控制在指定頻率<strong>獨立停留</strong>，不會把該頻率插入例行掃頻，也不會自動判定產品是否通過。</p>
+<div class="controls"><label>敏感頻點（MHz）<input id="sw-sensitive" type="number" min="0.15" max="80" step="any" value="1"></label><label>觀察紀錄（選填）<input id="sw-note" type="text" maxlength="120" placeholder="例如：觀察冷房指令是否誤動作"></label></div>
+<div class="buttons"><button id="sw-review" type="button">單獨測試此頻點</button><button id="sw-copy" type="button">帶入目前頻點</button></div>
+<p class="note" id="sw-review-note">「帶入目前頻點」只填入頻率，不會中斷掃描。</p>
+<p class="note"><strong>建議操作：</strong>先選上方「CDN｜RF 輸入端」與「自動放大」，再開始掃頻，觀察頻點如何跳升。切到「2 ms」可看包絡；載波頻率雖然逐點提高，AM 包絡仍每 1 ms 重複一次。完整掃描不是即時跳到終點，可先觀察數個頻點，再暫停或結束。</p>
+<p class="note"><strong>用途：</strong>依你提供的程序段落製作的教學模擬。不是實驗室設定、接線指引或合格判定工具。</p></section></main>
+<script>
+'use strict';
+(() => {
+ const q = id => document.getElementById(id);
+ const node=q('node'),rf=q('rf'),time=q('time'),play=q('play'),status=q('status');
+ const base=q('base'),band=q('band'),trace=q('trace'),axis=q('axis');
+ const fields=[['fc',1,.15,80,'載波頻率'],['fm',1,.1,5,'調變頻率'],['depth',80,0,100,'調變深度']].map(([key,initial,min,max,label])=>({el:q(key),v:initial,initial,min,max,label}));
+ const tau=2*Math.PI,N=384;let running=false,frame=0,stamp=null,lastDraw=0;
+ let ps=0,pc=0,pm=0;
+ const xy=(i,v)=>(28+384*i/N).toFixed(1)+','+(104-64*v).toFixed(1);
+ const line=a=>a.length?'M'+a.join('L'):'';
+ function settings(){const fc=fields[0].v*1e6,fm=fields[1].v*1e3,m=fields[2].v/100;return {fc,fm,m,w:{am:.002,carrier:.00001,auto:10/fc,supply:.02}[time.value]};}
+ function draw(){
+  const {fc,fm,m,w}=settings(),power=node.value!=='rf',active=rf.value==='on'&&node.value!=='mains',resolved=fc*w<=48;
+  const b=[],o=[],hi=[],lo=[];
+  for(let i=0;i<=N;i++){
+   const t=w*i/N,s=power ? .71*Math.sin(tau*(ps+60*t)) : 0,a=(power ? .35 : .9)*(1+m*Math.cos(tau*(pm+fm*t)))/2;
+   if(power)b.push(xy(i,s));
+   if(active){if(resolved)o.push(xy(i,s+a*Math.sin(tau*(pc+fc*t))));else{hi.push(xy(i,s+a));lo.push(xy(i,s-a));}}
+  }
+  base.setAttribute('d',line(b));trace.setAttribute('d',line(o));band.setAttribute('d',hi.length?line(hi.concat(lo.reverse()))+'Z':'');
+  axis.textContent=w>=.001?(w*1000)+' ms':Number((w*1e6).toPrecision(3))+' µs';
+ }
+ function describe(prefix=''){
+  const bad=fields.find(f=>!Number.isFinite(f.el.valueAsNumber)||f.el.valueAsNumber<f.min||f.el.valueAsNumber>f.max);
+  if(bad){status.textContent=bad.label+'請輸入 '+bad.min+' 至 '+bad.max+'；暫時沿用上一個有效值。';return;}
+  const {fc,w}=settings(),cycles=fc*w;
+  let msg=node.value==='mains'?'市電端：本模型只顯示供電。':rf.value==='off'?(node.value==='rf'?'RF 已關閉：輸入端只剩零線。':'RF 已關閉：供電仍在。'):node.value==='rf'?'CDN 的 RF 輸入端只有測試干擾。':'EUT 端的 RF 疊在供電上。';
+  if(rf.value==='on'&&node.value!=='mains')msg+=cycles>48?' 橘色帶顯示振幅範圍；切到自動放大可看清單個週期。':' 此畫面約有 '+Number(cycles.toPrecision(3))+' 個載波週期。';
+  status.textContent=prefix+msg;
+ }
+ function stop(){running=false;cancelAnimationFrame(frame);stamp=null;play.textContent='播放';play.dataset.running='false';}
+ function tick(t){
+  if(!running)return;
+  const dt=stamp===null?0:Math.min(100,t-stamp);stamp=t;
+  const {fc,fm,w}=settings(),shift=dt/1000*w*.38;
+  ps=(ps+60*shift)%1;pc=(pc+fc*shift)%1;pm=(pm+fm*shift)%1;
+  if(t-lastDraw>=32){lastDraw=t;draw();}
+  frame=requestAnimationFrame(tick);
+ }
+ fields.forEach(f=>{
+  f.el.addEventListener('input',()=>{const v=f.el.valueAsNumber;if(Number.isFinite(v)&&v>=f.min&&v<=f.max)f.v=v;draw();describe();});
+  f.el.addEventListener('change',()=>{const v=f.el.valueAsNumber;if(Number.isFinite(v))f.v=Math.max(f.min,Math.min(f.max,v));f.el.value=f.v;draw();describe();});
+ });
+ [node,rf,time].forEach(el=>el.addEventListener('change',()=>{draw();describe();}));
+ play.addEventListener('click',()=>{if(running){stop();describe('已暫停。');return;}running=true;stamp=null;lastDraw=0;play.textContent='暫停';play.dataset.running='true';describe('播放中。');frame=requestAnimationFrame(tick);});
+ q('reset').addEventListener('click',()=>{stop();ps=pc=pm=0;node.value='eut';rf.value='on';time.value='am';fields.forEach(f=>{f.v=f.initial;f.el.value=f.initial;});draw();describe('已重設。');});
+ draw();describe();
+})();
+</script><script>
+'use strict';
+(() => {
+const q=id=>document.getElementById(id), sw=k=>q('sw-'+k);
+const min=.15,max=80,epsilon=1e-8;
+const controls=['fc','fm','depth','rf','play','reset'].map(q);
+let state='idle', mode='', points=[],i=0,remain=0,dwell=.5,last=null,raf=0,initiallyPlaying=false;
+const text=(el,s)=>el.textContent=s, fmt=x=>Number(x.toPrecision(10)).toString();
+const format=x=>x<1?fmt(x*1000)+' kHz':fmt(x)+' MHz';
+function set(el,value){el.value=String(value);el.dispatchEvent(new Event('change'));}
+function grid(step){const a=[min];while(a[a.length-1]<max){const x=a[a.length-1],next=x*(1+step/100);a.push(next>=max-epsilon?max:next);}return a;}
+function isActive(){return state==='running'||state==='paused';}
+function lock(on){controls.forEach(el=>el.disabled=on);sw('config').disabled=on;sw('go').disabled=on;sw('review').disabled=on;sw('hold').disabled=!on;sw('stop').disabled=!on;}
+function banner(message=''){const name=mode==='review'?'敏感頻點獨立重測':'全頻掃描';text(sw('status'),message||name+'｜第 '+(i+1)+' / '+points.length+' 點｜'+format(points[i])+'｜'+(state==='paused'?'已暫停':'測試中'));}
+function meter(){text(sw('dwell'),'本點剩餘 '+Math.max(0,remain).toFixed(2)+' 秒／每點至少 '+dwell+' 秒');}
+function displayPoint(){set(q('fc'),points[i]);remain=dwell;sw('progress').value=i;banner();meter();}
+function loop(t){if(state!=='running')return;if(last!==null)remain-=(t-last)/1000;last=t;
+ if(remain<=0){sw('progress').value=i+1;if(i+1===points.length){end(true);return;}i++;displayPoint();last=null;}
+ else {const shown='本點剩餘 '+remain.toFixed(2)+' 秒／每點至少 '+dwell+' 秒';if(sw('dwell').textContent!==shown)text(sw('dwell'),shown);}
+ raf=requestAnimationFrame(loop);
+}
+function end(complete){cancelAnimationFrame(raf);last=null;state=complete?'complete':'idle';lock(false);if(!initiallyPlaying&&q('play').dataset.running==='true')q('play').click();
+ const suffix=mode==='review'?'請依觀察另外記錄及分析，不代表通過。':'可帶入目前頻點，或輸入其他敏感頻點另行重測。';
+ banner((complete?'已完成':'已結束')+(mode==='review'?'敏感頻點重測':'全頻掃描')+'。'+suffix);if(complete)remain=0;meter();}
+function pause(message){cancelAnimationFrame(raf);last=null;state='paused';text(sw('hold'),'繼續');banner(message);meter();}
+function start(which){if(isActive())return;const step=sw('step').valueAsNumber,resp=sw('response').valueAsNumber,freq=sw('sensitive').valueAsNumber;
+ if(which==='sweep'&&(!Number.isFinite(step)||step<.5||step>1)){banner('步進請輸入 0.5 至 1%。');sw('step').focus();return;}
+ if(!Number.isFinite(resp)||resp<0||resp>3600){banner('EUT 所需反應時間請輸入 0 至 3600 秒。');sw('response').focus();return;}
+ if(which==='review'&&(!Number.isFinite(freq)||freq<min||freq>max)){banner('敏感頻點請輸入 0.15 至 80 MHz。');sw('sensitive').focus();return;}
+ mode=which;points=which==='sweep'?grid(step):[freq];dwell=Math.max(.5,resp);i=0;last=null;
+ // Fixed AM settings for program mode; only viewing controls remain editable.
+ set(q('rf'),'on');set(q('fm'),1);set(q('depth'),80);
+ initiallyPlaying=q('play').dataset.running==='true';if(!initiallyPlaying&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)q('play').click();
+ state='running';lock(true);text(sw('hold'),'暫停');sw('progress').max=points.length;displayPoint();
+ if(which==='review'){const note=sw('note').value.trim();text(sw('review-note'),'獨立重測：'+format(freq)+(note?'｜觀察紀錄：'+note:''));}
+ raf=requestAnimationFrame(loop);
+}
+sw('go').addEventListener('click',()=>start('sweep'));sw('review').addEventListener('click',()=>start('review'));
+sw('stop').addEventListener('click',()=>{if(isActive())end(false);});
+sw('hold').addEventListener('click',()=>{if(state==='running'){pause();}else if(state==='paused'){state='running';last=null;text(sw('hold'),'暫停');banner();raf=requestAnimationFrame(loop);}});
+['level','device'].forEach(k=>sw(k).addEventListener('input',()=>{if(!isActive())return;remain=dwell;pause('已暫停：RF 位準／耦合裝置紀錄有變更。按「繼續」後，'+format(points[i])+' 將重新停留完整的 '+dwell+' 秒。');}));
+sw('copy').addEventListener('click',()=>{const f=q('fc').valueAsNumber;if(Number.isFinite(f)&&f>=min&&f<=max){sw('sensitive').value=String(f);text(sw('review-note'),'已帶入 '+format(f)+'。如正在掃描，請先完成或結束掃描，再單獨重測。');}else{text(sw('review-note'),'目前載波頻率無效，請先輸入有效值。');}});
+// Avoid crediting dwell while the page is hidden.
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='running')pause('頁面離開前景，已暫停。回來後按「繼續」可接續本點。');});
+})();
+</script></body></html>
