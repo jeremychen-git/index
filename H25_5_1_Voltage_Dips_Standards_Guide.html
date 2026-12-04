@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>H.25.5.1｜電壓驟降與短時中斷</title><style>
+:root{color-scheme:light dark;--bg:#edf3fa;--card:#fff;--ink:#172a43;--muted:#415773;--line:#8397af;--accent:#1555a5;--on:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:clamp(12px,4vw,36px)}h1{font-size:clamp(1.55rem,4vw,2.4rem);line-height:1.2;margin:.25em 0}h2{font-size:1.2rem;margin:.1em 0 .6em}.eyebrow{color:var(--muted);font-weight:700;font-size:.86rem}.card{background:var(--card);border-radius:16px;padding:clamp(12px,3vw,24px);margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}label{display:grid;gap:4px;align-content:start;font-size:.88rem;font-weight:650}button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 9px}input,select,textarea{width:100%;min-width:0}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}button.primary{background:var(--accent);color:var(--on);border-color:transparent}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.note{font-size:.88rem;color:var(--muted)}svg{display:block;width:100%;height:auto;background:#0b1c2d;border-radius:10px}svg text{fill:#e2eefb;font:15px system-ui,sans-serif}svg path,svg line{vector-effect:non-scaling-stroke}.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin:12px 0}.kpi div{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:.88rem}.kpi b{display:block;font-size:1.08rem}dt{font-weight:700;margin-top:.7em}dd{margin:0}summary{cursor:pointer;font-weight:700}li{margin:.35em 0}#log{padding-inline-start:1.5em}progress{width:100%;accent-color:var(--accent)}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{--bg:#172437;--card:#23354c;--ink:#edf5ff;--muted:#c0d0e4;--line:#8aa0b8;--accent:#a3ceff;--on:#15263a}}
+.standards h3{font-size:1.04rem;margin:1.15em 0 .4em}.matrix{overflow-x:auto}.matrix table{width:100%;border-collapse:collapse;font-size:.88rem}.matrix caption{text-align:left;margin-bottom:.4em}.matrix th,.matrix td{border:1px solid var(--line);padding:.45em;text-align:left;vertical-align:top}.matrix:focus-visible{outline:2px solid var(--accent)}</style></head><body><main>
+<div class="eyebrow">H.25.5.1 · VOLTAGE DIPS AND INTERRUPTIONS · AC SUPPLY ONLY</div><h1>電壓驟降與短時中斷</h1><p>單相 AC 教學示波器：模擬受測設備（EUT）電源端的 L–N 電壓先正常、突然下降，再恢復。這次改變的是供電本身，不是用 CDN 疊加 RF。</p>
+<section class="card" aria-labelledby="controls"><h2 id="controls">1｜設定測試條件</h2><div class="grid">
+<label>供電基準 U<sub>T</sub>（V RMS）<input id="volts" type="number" min="1" max="1000" step="any" value="120"></label>
+<label>供電頻率<select id="freq"><option value="60">60 Hz</option><option value="50">50 Hz</option></select></label>
+<label>電壓下降量 ΔU<select id="drop"><option value="30">下降 30%｜剩 70%</option><option value="60">下降 60%｜剩 40%</option><option value="100">下降 100%｜剩 0%</option><option value="custom">自訂下降量</option></select></label>
+<label id="customDropLabel" hidden>自訂下降量（%）<input id="customDrop" type="number" min="0" max="100" step="any" value="30"></label>
+<label>持續時間（週期）<select id="cycles"></select></label>
+<label id="customCyclesLabel" hidden>自訂持續時間（週期）<input id="customCycles" type="number" min="0.25" max="120" step="any" value="3"></label>
+<label>起始相位模式<select id="mode"><option value="zero">過零｜0°</option><option value="random">隨機相位｜每次重新取樣</option><option value="fixed">自訂固定相位</option></select></label>
+<label id="angleLabel" hidden>固定起始相位（°）<input id="angle" type="number" min="0" max="360" step="any" value="90"></label>
+<label>施加次數<input id="reps" type="number" min="1" max="12" step="1" value="3"></label>
+<label>事件間等待（模擬秒）<input id="gap" type="number" min="0" max="120" step="any" value="10"></label>
+</div><p id="valid" class="note" role="status"></p><div class="row"><button id="start" class="primary" type="button">播放測試序列</button><button id="pause" type="button" disabled>暫停</button><button id="reset" type="button">重設</button></div><p class="note">每個事件的波形放慢播放，事件間等待則壓縮顯示。圖上時間與等待倒數是模擬時間，不是實際經過的播放時間。修改參數會停止目前序列並更新預覽。</p></section>
+<section class="card" aria-labelledby="scope"><h2 id="scope">2｜觀察 L–N 波形</h2>
+<div class="kpi"><div>事件期間殘留位準<b id="residual"></b></div><div>持續時間<b id="duration"></b></div><div>開始 → 恢復相位<b id="phases"></b></div></div>
+<svg viewBox="0 0 640 248" role="img" aria-label="交流供電波形。藍色虛線是正常參考，橘色實線是測試波形，陰影是驟降或中斷區間。">
+<rect id="shade" y="23" height="176" fill="#ffb465" opacity=".17"/><path d="M68 23H616V199H68Z M68 111H616 M68 38H616 M68 184H616" fill="none" stroke="#46627b"/><path id="bounds" fill="none" stroke="#ffd19a" stroke-dasharray="3 4"/><path id="ref" fill="none" stroke="#80dcff" stroke-width="1.5" stroke-dasharray="5 4"/><path id="trace" fill="none" stroke="#ffb465" stroke-width="2"/><line id="cursor" y1="23" y2="199" stroke="#fff" stroke-width="1.4" visibility="hidden"/><text x="8" y="17">瞬時 V</text><text x="62" y="42" text-anchor="end" id="top"></text><text x="62" y="116" text-anchor="end">0</text><text x="62" y="189" text-anchor="end" id="bottom"></text><text x="68" y="223" id="left"></text><text x="616" y="223" text-anchor="end" id="right"></text><text x="342" y="242" text-anchor="middle">時間（以事件開始為 0）</text></svg>
+<p class="note">藍色虛線：正常正弦參考　｜　橘色實線：測試波形　｜　陰影：事件區間　｜　白線：播放位置</p>
+<label>序列進度<progress id="progress" value="0" max="3"></progress></label><p id="status" role="status">預覽：按「播放測試序列」開始。</p><p id="clock" class="note"></p>
+<details><summary>本次序列事件紀錄</summary><ol id="log"></ol></details><label>觀察紀錄（選填，不會儲存）<textarea rows="2" maxlength="500" placeholder="例如：顯示是否重啟、繼電器是否誤動作、供電恢復後是否回到預期狀態"></textarea></label></section>
+<section class="card" aria-labelledby="guide"><h2 id="guide">3｜操作說明與參數定義</h2>
+<ol><li>保留 <strong>120 V、60 Hz、下降 30%、3 週期</strong>，按播放。陰影內仍有正弦波，殘留位準為 <strong>84 V RMS</strong>，持續 <strong>50 ms</strong>。</li><li>切到 <strong>下降 100%、½ 週期</strong>。陰影內會變成 0 V 平線；60 Hz 的半週期約 <strong>8.33 ms</strong>。</li><li>比較 <strong>過零 0°</strong> 與 <strong>自訂 90°</strong>：前者在正向過零開始，後者在正峰開始。90° 是用來看清切換差異的教學設定。</li></ol>
+<dl><dt>下降量 ΔU 與殘留位準</dt><dd>殘留百分比 = 100% − ΔU。殘留位準 = U<sub>T</sub> × 殘留比例，表示事件期間正弦波的設定 RMS 位準，不是把半週期或任意視窗量出的 RMS。</dd><dt>週期與毫秒</dt><dd>持續時間（ms）= 週期數 ÷ 頻率 × 1,000。相同的週期數在 50 Hz 與 60 Hz 對應不同時間。</dd><dt>相位</dt><dd>0° 是正向過零、90° 是正峰、180° 是負向過零。理想模型保持基波相位連續，恢復相位 =（起始相位 + 360° × 週期數）mod 360°。</dd><dt>預設組合</dt><dd>依 UL 60730-1-XACN-Datasheet-ULID-021750_EMC 的 H.25.5.1：50 Hz 的 30%／60% 下降用 2.5、25、50 週期；60 Hz 用 3、30、60 週期。100% 下降另含 ½ 與 1 週期。自訂欄位是教學用，不代表正式測試組合。</dd><dt>重複、間隔與適用條件</dt><dd>該 datasheet 記載相關運轉模式下以隨機相位施加至少 3 次，事件間至少等待 10 秒。適用 IEC/UL 60335 的保護控制另做過零測試；本工具一次播放一種相位模式。正式測試須核對最低額定頻率與額定電壓範圍；該 datasheet 允許電壓範圍不超過下限的 20% 時，選範圍內單一電壓，否則測上下限。</dd></dl>
+<p class="note">本工具只模擬單相理想波形，不涵蓋三相配置、實際產生器切換特性或 EUT 電路反應，也不判定合格。正式條件請核對適用產品標準、IEC 61000-4-11 版本及測試計畫。</p></section><section class="card standards" aria-labelledby="standard"><h2 id="standard">4｜測試標準與參數對照</h2>
+<h3>4.1 測試依據：產品要求與基本測試方法</h3>
+<ul><li><strong>UL 60730-1 H.25.5.1：</strong>本頁依 XACN EMC datasheet 的 H.25.5.1 整理 AC 電源埠的電壓驟降與短時中斷。正式測試時，應依專案採用的產品標準及版次，確認適用條件、受測運轉模式及性能判定準則。</li><li><strong>IEC 61000-4-11：</strong>datasheet 引用的基本測試方法，涵蓋測試設備、配置及程序。本頁的組合來自該 datasheet，不是 IEC 61000-4-11 所有等級的通用清單，也不涵蓋 H.25.5 的其他試驗，例如電壓變動。</li></ul>
+<h3>4.2 測試矩陣：下降量不是殘留量</h3>
+<div class="matrix" tabindex="0" role="region" aria-label="50 與 60 Hz 測試矩陣"><table><caption>依 datasheet 整理；括號為持續時間（ms）</caption><thead><tr><th scope="col">下降量 ΔU</th><th scope="col">殘留位準</th><th scope="col">50 Hz：週期（ms）</th><th scope="col">60 Hz：週期（ms）</th></tr></thead><tbody>
+<tr><th scope="row">30% 驟降</th><td>70% U<sub>T</sub></td><td>2.5（50）、25（500）、50（1,000）</td><td>3（50）、30（500）、60（1,000）</td></tr>
+<tr><th scope="row">60% 驟降</th><td>40% U<sub>T</sub></td><td>2.5（50）、25（500）、50（1,000）</td><td>3（50）、30（500）、60（1,000）</td></tr>
+<tr><th scope="row">100% 中斷</th><td>0% U<sub>T</sub></td><td>½（10）、1（20）、2.5（50）、25（500）、50（1,000）</td><td>½（約 8.33）、1（約 16.67）、3（50）、30（500）、60（1,000）</td></tr>
+</tbody></table></div>
+<h3>4.3 控制面板參數定義</h3>
+<dl><dt>供電基準 U<sub>T</sub>（V RMS）</dt><dd>施加事件前的 AC 測試電壓。120 V 是本工具的示範值。依該 datasheet，使用最低額定頻率；若（最高額定電壓 − 最低額定電壓）÷ 最低額定電壓 ≤ 20%，可指定範圍內單一電壓，否則測額定上下限。</dd>
+<dt>電壓下降量 ΔU（%）與殘留位準</dt><dd>ΔU 是相對 U<sub>T</sub> 減少的百分比；殘留位準 = U<sub>T</sub> ×（1 − ΔU／100）。例如 120 V 下降 60%，剩 48 V RMS，而不是 72 V。此數值是事件期間正弦波的設定 RMS 位準，不是瞬時值或任意時間窗的量測 RMS。</dd>
+<dt>持續時間（週期、ms）</dt><dd>事件開始到恢復供電的時間。毫秒 = 週期數 ÷ 頻率 × 1,000。50 Hz 的 2.5 週期和 60 Hz 的 3 週期都是 50 ms；這不是兩次事件之間的等待時間。</dd>
+<dt>起始相位（°）</dt><dd>事件相對於正常 AC 正弦波開始的位置。0° 是正向過零，180° 是負向過零，90° 是正峰。本工具的過零快捷鍵用 0° 示意；固定 90° 可用於教學比較，不是該 datasheet 的通用指定角度。</dd>
+<dt>施加次數、事件間等待</dt><dd>該 datasheet 記載在相關運轉模式下，以隨機相位至少施加 3 次，事件間至少等待 10 秒。對用於 IEC/UL 60335 涵蓋電器的保護控制，另做過零施加。動畫一次只播放一種相位模式；倒數已壓縮，不是實驗室計時器。</dd></dl>
+<h3>4.4 測試時觀察什麼？</h3><p>先確認 EUT 在選定模式下正常運作，再記錄事件中及恢復後的輸出狀態、是否重啟、是否誤動作，以及是否恢復到預期狀態。該 datasheet 也描述依指定級距延長中斷，觀察輸出何時改變或設備何時停止運作。動畫一次只示範一組設定，不會自動執行整個矩陣或判定合格；是否允許重啟或暫時失去功能，應依適用的判定準則。</p>
+<p class="note"><strong>資料依據：</strong>UL 60730-1-XACN-Datasheet-ULID-021750_EMC，H.25.5.1「Applied Levels」及「Test Procedure」。本頁是單相教學摘要，不取代正式標準或測試計畫。</p></section><noscript>請在瀏覽器啟用 JavaScript 以使用動畫。</noscript></main>
+<script>
+'use strict';
+const presets=(f,d)=>[...(d===100?[.5,1]:[]),...(f===50?[2.5,25,50]:[3,30,60])];
+const norm=a=>((a%360)+360)%360;
+const duration=(n,f)=>1000*n/f;
+const residual=(v,d)=>v*(1-d/100);
+(()=>{
+const q=id=>document.getElementById(id), txt=(id,s)=>q(id).textContent=s, attr=(id,k,v)=>q(id).setAttribute(k,v);
+const defaults={volts:120,freq:60,drop:30,customDrop:30,customCycles:3,mode:'zero',angle:90,reps:3,gap:10};
+const fmt=(x,n=2)=>Number(x.toFixed(n)).toString();
+function val(id){const e=q(id),v=e.valueAsNumber,lo=+e.min,hi=+e.max;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):defaults[id];}
+function options(){const old=q('cycles').value, d=q('drop').value;const p=presets(+q('freq').value,+d);q('cycles').replaceChildren(...p.map(n=>new Option(n===.5?'½ 週期':n+' 週期',n)),new Option('自訂週期','custom'));q('cycles').value=Array.from(q('cycles').options).some(o=>o.value===old)?old:String(d==='100'?.5:p[0]);}
+function cfg(){return {v:val('volts'),f:+q('freq').value,d:q('drop').value==='custom'?val('customDrop'):+q('drop').value,n:q('cycles').value==='custom'?val('customCycles'):+q('cycles').value,mode:q('mode').value,a:norm(val('angle')),r:Math.round(val('reps')),g:val('gap')};}
+let id=0,run=null,paused=false,stamp=null,elapsed=0,stage='',i=0,a=0;
+function phase(c){return c.mode==='random'?Math.floor(Math.random()*360):c.mode==='fixed'?c.a:0;}
+const X=68,W=548,Y=111,S=73,pre=1.25,post=1.25;
+function x(c,t){return X+W*(t+pre)/(pre+c.n+post);}
+function wave(c,a,from,to,k){const N=Math.max(2,Math.ceil((to-from)*28));let s='';for(let j=0;j<=N;j++){const t=from+(to-from)*j/N;const y=Y-S*k*Math.sin(2*Math.PI*t+a*Math.PI/180);s+=(j?'L':'M')+x(c,t).toFixed(2)+' '+y.toFixed(2);}return s;}
+function draw(c,a,preview=false){const k=1-c.d/100,l=x(c,0),r=x(c,c.n);attr('shade','x',l);attr('shade','width',r-l);attr('bounds','d',`M${l} 23V199 M${r} 23V199`);attr('ref','d',wave(c,a,-pre,c.n+post,1));attr('trace','d',wave(c,a,-pre,0,1)+wave(c,a,0,c.n,k).replace('M','L')+wave(c,a,c.n,c.n+post,1).replace('M','L'));txt('top','+'+fmt(Math.SQRT2*c.v,1));txt('bottom','−'+fmt(Math.SQRT2*c.v,1));txt('left','−'+fmt(duration(pre,c.f))+' ms');txt('right','+'+fmt(duration(c.n+post,c.f))+' ms');txt('residual',fmt(residual(c.v,c.d))+' V RMS（'+fmt(100-c.d)+'%）');txt('duration',fmt(duration(c.n,c.f))+' ms（'+fmt(c.n)+' 週期）');txt('phases',fmt(a)+'° → '+fmt(norm(a+360*c.n))+'°'+(preview&&c.mode==='random'?'（預覽）':''));}
+function cursor(c,t){const p=x(c,t);attr('cursor','x1',p);attr('cursor','x2',p);attr('cursor','visibility','visible');}
+function stop(){cancelAnimationFrame(id);run=null;paused=false;stamp=null;q('start').disabled=false;q('pause').disabled=true;txt('pause','暫停');attr('cursor','visibility','hidden');}
+function preview(){stop();q('customDropLabel').hidden=q('drop').value!=='custom';q('customCyclesLabel').hidden=q('cycles').value!=='custom';q('angleLabel').hidden=q('mode').value!=='fixed';const c=cfg();draw(c,c.mode==='fixed'?c.a:0,true);q('progress').max=c.r;q('progress').value=0;q('log').replaceChildren();txt('clock','');txt('status','預覽：按「播放測試序列」開始。');const msg=[];if(q('drop').value==='custom'||q('cycles').value==='custom')msg.push('自訂條件，僅供教學。');if(c.r<3||c.g<10)msg.push('次數或等待低於 datasheet 所述條件，僅供教學。');txt('valid',msg.join(' '));}
+function event(){a=phase(run);elapsed=0;stage='event';draw(run,a);cursor(run,-pre);txt('status','第 '+(i+1)+'／'+run.r+' 次：'+(run.d===100?'短時中斷':run.d===0?'無電壓下降':'電壓驟降'));}
+function log(){const li=document.createElement('li');li.textContent='第 '+(i+1)+' 次｜'+fmt(a)+'° 開始｜'+fmt(duration(run.n,run.f))+' ms｜殘留 '+fmt(residual(run.v,run.d))+' V RMS';q('log').append(li);}
+function tick(t){if(!run||paused)return;const dt=stamp===null?0:Math.min(.1,(t-stamp)/1000);stamp=t;elapsed+=dt;
+ if(stage==='event'){const p=Math.min(1,elapsed/2.5),z=p*(pre+run.n+post)-pre;cursor(run,z);txt('clock','波形時間：'+fmt(duration(z,run.f))+' ms｜'+(z<0?'正常供電':z<run.n?'事件期間':'供電恢復'));if(p===1){log();q('progress').value=i+1;if(i+1===run.r){stop();txt('status','序列完成。請記錄 EUT 的實際反應；模擬不判定合格。');return;}if(run.g===0){i++;event();}else{stage='wait';elapsed=0;txt('status','供電已恢復，等待下一次事件。');}}}
+ else {const wait=Math.min(3,run.g),p=Math.min(1,elapsed/wait);txt('clock','等待剩餘 '+fmt(run.g*(1-p),1)+' 模擬秒（畫面已壓縮）');if(p===1){i++;event();}}
+ id=requestAnimationFrame(tick);
+}
+q('start').addEventListener('click',()=>{preview();run=cfg();i=0;q('start').disabled=true;q('pause').disabled=false;event();id=requestAnimationFrame(tick);});
+q('pause').addEventListener('click',()=>{if(!run)return;paused=!paused;stamp=null;if(paused){cancelAnimationFrame(id);txt('pause','繼續');txt('status','已暫停：第 '+(i+1)+'／'+run.r+' 次');}else{txt('pause','暫停');txt('status',stage==='wait'?'等待下一次事件。':'播放第 '+(i+1)+'／'+run.r+' 次事件。');id=requestAnimationFrame(tick);}});
+q('reset').addEventListener('click',()=>{Object.entries(defaults).forEach(([k,v])=>q(k).value=v);q('cycles').value='';options();preview();});
+['freq','drop'].forEach(k=>q(k).addEventListener('change',()=>{if(k==='drop')q('cycles').value='';options();preview();}));
+['cycles','mode'].forEach(k=>q(k).addEventListener('change',preview));
+Object.keys(defaults).filter(k=>q(k).type==='number').forEach(k=>{q(k).addEventListener('input',()=>{preview();if(!q(k).validity.valid||q(k).value==='')txt('valid','請輸入欄位允許的數值；預覽暫用有效範圍內的值。');});q(k).addEventListener('change',()=>{q(k).value=k==='reps'?Math.round(val(k)):val(k);preview();});});
+options();preview();
+})();
+</script></body></html>
