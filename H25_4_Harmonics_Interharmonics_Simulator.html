@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H.25.4 諧波與間諧波抗擾度｜互動模擬</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3f9;--ink:#16273d;--card:#fff;--line:#8ea0b5;--acc:#1655a3;--btn:#fff;--o:#a34700;--b:#00658b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:980px;margin:auto;padding:clamp(12px,3vw,32px)}h1{font-size:clamp(1.3rem,3.6vw,1.9rem);line-height:1.3;margin:.2em 0}
+h2{font-size:1.2rem;margin:.2em 0 .5em}h3{font-size:1.05rem;margin:1em 0 .3em}
+.card{background:var(--card);border-radius:14px;padding:clamp(10px,2.5vw,20px);margin:14px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button{flex:1 1 150px}
+button,select,input{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}button.primary,.tabs button[aria-selected=true]{background:var(--acc);color:var(--btn);border-color:transparent;font-weight:700}
+:is(button,select,input):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+label{display:grid;gap:3px;font-size:.88rem;font-weight:650;min-width:0}input,select{width:100%;min-width:0}
+svg{display:block;width:100%;height:auto;background:#0a1a29;border-radius:10px}
+svg text{fill:#dcebf7;font:12px system-ui,sans-serif}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin-top:10px}
+.kpi div{border:1px solid var(--line);border-radius:8px;padding:6px 10px}.kpi b{display:block;font-size:1.15rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+progress{width:100%;height:14px;accent-color:var(--acc)}
+.note{font-size:.88rem}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid var(--line);padding:4px 8px;text-align:center}
+.warn{border-left:4px solid var(--o);padding:6px 10px;background:color-mix(in srgb,var(--o) 10%,transparent)}
+[hidden]{display:none!important}
+details.def{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}details.def summary{cursor:pointer;font-weight:700}
+.def td,.def th{text-align:left}.def td:first-child{white-space:nowrap;font-weight:650}
+.rec{width:100%;min-height:70px;font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--card);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{--bg:#162335;--ink:#eef5ff;--card:#22344b;--line:#7e94ad;--acc:#9cc9ff;--btn:#13243a;--o:#ffb37a;--b:#8adeff}}
+</style></head><body><main>
+<h1>H.25.4 Harmonics and interharmonics including mains signalling at AC power port｜低頻抗擾度互動模擬</h1>
+<p>依 IEC 61000-4-13，在 EUT 的 AC 電源埠上，<strong>直接改變供電電壓的波形</strong>：加入諧波（f1 的整數倍）或間諧波（非整數倍），觀察控制器是否仍正常動作。與前面的 CS 測試不同，這裡<strong>沒有 CDN 共模注入</strong>，干擾就是 L–N 供電本身的波形畸變，由可程式化交流電源產生。</p>
+
+<div class="card">
+<div class="tabs" role="tablist" aria-label="測試項目">
+<button type="button" role="tab" aria-selected="true" data-tab="flat">Test 1｜Flat curve</button>
+<button type="button" role="tab" aria-selected="false" data-tab="over">Test 2｜Over swing</button>
+<button type="button" role="tab" aria-selected="false" data-tab="meister">Test 3｜Meister curve 掃頻</button>
+</div>
+
+<h3>共同參數</h3>
+<div class="grid">
+<label>額定電壓 Vr（V rms）<input id="vr" type="number" min="12" max="480" step="any" value="120"></label>
+<label>額定頻率 f1<select id="f1"><option value="60">60 Hz</option><option value="50">50 Hz</option></select></label>
+<label>示波器時間窗<select id="cyc"><option value="2">2 個 f1 週期</option><option value="4" selected>4 個 f1 週期</option><option value="8">8 個 f1 週期</option></select></label>
+</div>
+
+<details class="def"><summary>共同參數定義</summary><table><tbody>
+<tr><th>參數</th><th>定義</th></tr>
+<tr><td>Vr</td><td>EUT 額定電壓（RMS）；所有 % 位準以此為基準</td></tr>
+<tr><td>f1</td><td>額定頻率；額定 50/60 Hz 兩者時，兩個頻率都要測</td></tr>
+<tr><td>時間窗</td><td>示波器畫面涵蓋的 f1 週期數；不影響測試條件</td></tr>
+</tbody></table></details>
+<section data-panel="flat">
+<h3>Flat curve 參數</h3>
+<div class="grid">
+<label>環境等級<select id="fclass"><option value="95">Class 1（削頂於 95% 峰值）</option><option value="90" selected>Class 2（削頂於 90% 峰值）</option><option value="80">Class 3（削頂於 80% 峰值）</option><option value="custom">自訂</option></select></label>
+<label>削頂比例（% 峰值）<input id="fclip" type="number" min="50" max="100" step="any" value="90"></label>
+</div>
+<div class="grid" style="margin-top:8px"><label>施加時間（秒）<input id="fdur" type="number" min="1" max="3600" step="1" value="120"></label><label>EUT 運轉模式（紀錄）<input id="fmode" type="text" maxlength="60" placeholder="例如：冷房輸出 ON"></label></div>
+<p class="note">每半波分三段：①由 0 依正弦上升到峰值的指定比例 ②維持定值（平頂）③再依正弦回到 0。為了讓 <b>RMS 仍等於 Vr</b>，正弦部分要乘上放大係數 <b>Ky</b>（本工具依此定義即時計算）。</p>
+<details class="def" open><summary>Flat curve 參數定義</summary><table><tbody>
+<tr><th>參數</th><th>定義</th><th>本工具設定</th></tr>
+<tr><td>環境等級 Class</td><td>決定平頂高度：Class 1 = 95%、Class 2 = 90%、Class 3 = 80% 峰值</td><td>預設 Class 2（datasheet 依 IEC 60335-1 要求）</td></tr>
+<tr><td>削頂比例 c</td><td>平頂電壓 ÷ 放大後正弦峰值</td><td>50–100%，可自訂</td></tr>
+<tr><td>Ky</td><td>正弦部分的放大係數，使削頂後 RMS 仍 = Vr</td><td>依 c 即時數值計算</td></tr>
+<tr><td>平頂電壓</td><td>Ky × c × √2·Vr，即測試波形實際峰值</td><td>顯示於「峰值」</td></tr>
+<tr><td>施加時間</td><td>datasheet：每種諧波組合 2 分鐘</td><td>預設 120 s</td></tr>
+</tbody></table></details>
+</section>
+
+<section data-panel="over" hidden>
+<h3>Over swing 參數</h3>
+<div class="grid">
+<label>3 次諧波（% Vr）<input id="h3" type="number" min="0" max="20" step="any" value="4"></label>
+<label>3 次相位（°）<input id="p3" type="number" min="0" max="360" step="any" value="180"></label>
+<label>5 次諧波（% Vr）<input id="h5" type="number" min="0" max="20" step="any" value="3"></label>
+<label>5 次相位（°）<input id="p5" type="number" min="0" max="360" step="any" value="0"></label>
+</div>
+<div class="grid" style="margin-top:8px"><label>施加時間（秒）<input id="odur" type="number" min="1" max="3600" step="1" value="120"></label><label>相位預設<select id="opreset"><option value="">（自行輸入）</option><option value="peak">3 次 180°、5 次 0°（峰值推高示範）</option><option value="flat">3 次 0°、5 次 180°（峰值壓低對照）</option></select></label></div>
+<p class="note">在基波上同時疊加 3 次與 5 次諧波，並設定相位，使波峰被「推高」（過衝）。相位以基波 sin 為 0° 參考。<b>預設值為教學示範，正式測試請依 IEC 61000-4-13 Table 8 對應等級核對。</b></p>
+<details class="def" open><summary>Over swing 參數定義</summary><table><tbody>
+<tr><th>參數</th><th>定義</th><th>本工具設定</th></tr>
+<tr><td>3 次諧波 U3</td><td>3 × f1 成分，以 % Vr 表示（60 Hz → 180 Hz）</td><td>0–20%，示範值 4%</td></tr>
+<tr><td>5 次諧波 U5</td><td>5 × f1 成分（60 Hz → 300 Hz）</td><td>0–20%，示範值 3%</td></tr>
+<tr><td>相位 φ</td><td>以基波 sin 零交越為 0°；決定諧波峰值是否與基波峰值同時出現</td><td>0–360°</td></tr>
+<tr><td>峰值比</td><td>測試波形峰值 ÷ √2·Vr；&gt;100% 即為過衝</td><td>即時計算</td></tr>
+<tr><td>施加時間</td><td>datasheet：2 分鐘</td><td>預設 120 s</td></tr>
+</tbody></table><p class="note">datasheet 只描述加入 3 次與 5 次諧波並保持相位關係；數值與相位須依 IEC 61000-4-13 Table 8 對應等級核對。</p></details>
+</section>
+
+<section data-panel="meister" hidden>
+<h3>Meister curve 掃頻參數</h3>
+<table aria-label="Meister curve 測試位準">
+<thead><tr><th>頻率範圍</th><th>頻率步進</th><th>位準（% Vr）</th></tr></thead>
+<tbody><tr><td>0.33 f1 – 2 f1</td><td>0.1 f1</td><td>3</td></tr><tr><td>2 f1 – 10 f1</td><td>0.2 f1</td><td>9</td></tr><tr><td>10 f1 – 20 f1</td><td>0.2 f1</td><td>4500 / f</td></tr><tr><td>20 f1 – 40 f1</td><td>0.5 f1</td><td>4500 / f</td></tr></tbody></table>
+<p class="note">表格取自你的 <i>UL 60730-1 XACN EMC datasheet</i>。f 單位為 Hz；掃頻速度須使<b>每十倍頻（decade）不少於 5 分鐘</b>。</p>
+<div class="grid" style="margin-top:8px">
+<label>目前頻率（× f1）<input id="mk" type="range" min="0" max="1" step="1" value="0"></label>
+<label>位準縮放（教學用，100% = 表列值）<input id="mscale" type="number" min="0" max="300" step="any" value="100"></label>
+<label>動畫倍速（掃頻計時）<select id="speed"><option value="1">×1（真實時間）</option><option value="10">×10</option><option value="60" selected>×60</option><option value="300">×300</option></select></label>
+</div>
+<div class="row"><button type="button" class="primary" id="sweep">開始自動掃頻</button><button type="button" id="sweepStop">停止</button></div>
+<label style="margin-top:8px">掃頻進度<progress id="sprog" value="0" max="1"></progress></label>
+<p id="sinfo" class="note" role="status" aria-live="polite"></p>
+<details class="def" open><summary>Meister curve 參數定義</summary><table><tbody>
+<tr><th>參數</th><th>定義</th><th>本工具設定</th></tr>
+<tr><td>f1</td><td>EUT 額定供電頻率</td><td>50 / 60 Hz</td></tr>
+<tr><td>f（× f1）</td><td>疊加成分的頻率；整數倍 = 諧波，非整數倍 = 間諧波</td><td>0.33 f1 → 40 f1</td></tr>
+<tr><td>頻率步進</td><td>相鄰頻點的間隔，依頻段改變</td><td>0.1 / 0.2 / 0.2 / 0.5 f1</td></tr>
+<tr><td>位準</td><td>疊加成分的 RMS，以 % Vr 表示；10 f1 以上為 4500/f（f 單位 Hz）</td><td>依表自動計算；縮放僅供教學</td></tr>
+<tr><td>掃頻速率</td><td>每十倍頻（decade）不少於 5 分鐘</td><td>各點停留 = 300 s × log10(f下一點/f本點)</td></tr>
+<tr><td>倍速</td><td>只加快畫面計時，不改變真實要求</td><td>×1 / ×10 / ×60 / ×300</td></tr>
+</tbody></table><p class="note" id="mcalc"></p></details>
+</section>
+
+<label style="margin-top:10px">觀察紀錄（EUT 反應，選填）<textarea id="rec" class="rec" maxlength="500" placeholder="例如：Flat curve Class 2，顯示正常，輸出未誤動作"></textarea></label>
+<div class="row"><button type="button" class="primary" id="play">播放波形</button><button type="button" id="timer">開始施加計時（Test 1/2）</button><span id="tinfo" class="note" aria-live="polite"></span></div>
+
+<h3>示波器：L–N 電壓</h3>
+<svg id="scope" viewBox="0 0 640 260" role="img" aria-label="L–N 電壓波形。虛線為純正弦參考，橘線為測試波形"></svg>
+<p class="note"><span style="color:var(--b)">■ 青色虛線：純正弦（同 Vr）參考</span>　<span style="color:var(--o)">■ 橘色實線：測試波形</span>　<span>■ 灰色水平線：純正弦峰值 ±√2·Vr</span></p>
+<h3>頻譜：各頻率成分（% Vr）</h3>
+<svg id="spec" viewBox="0 0 640 200" role="img" aria-label="頻譜長條圖"></svg>
+<div class="kpi">
+<div>波形 RMS<b id="kRms">–</b></div><div>峰值<b id="kPk">–</b></div><div>峰值 / 純正弦峰值<b id="kRatio">–</b></div><div>THD（對基波）<b id="kThd">–</b></div><div id="kyBox">Ky<b id="kKy">–</b></div>
+</div>
+</div>
+
+<div class="card">
+<h2>使用說明</h2>
+<ol>
+<li><b>先選測試項目：</b>H.25.4 依你的 datasheet 包含三項——Flat curve、Over swing 兩種諧波組合，以及 Meister curve 掃頻。</li>
+<li><b>設定共同參數：</b>輸入 EUT 額定電壓與頻率。例如前面的溫控器用 120 V、60 Hz。</li>
+<li><b>Flat curve：</b>切換 Class 1／2／3，看平頂高度與 Ky 如何變化。注意 RMS 固定為 Vr，但<b>峰值反而降低</b>——對靠峰值取樣或整流濾波電容充電的電源設計，是一種「電壓看似正常、峰值卻不夠」的壓力。</li>
+<li><b>Over swing：</b>調整 3 次、5 次諧波的大小與相位。相位改變時，同樣的諧波含量可能讓峰值變高或變低；看「峰值比」一欄就能比較。</li>
+<li><b>Meister curve：</b>拖動滑桿可停在任一頻點；按「開始自動掃頻」則依表列步進逐點前進。非整數倍頻率（間諧波）會讓波形每個週期都不一樣，畫面看起來像在「拍頻」晃動。</li>
+<li><b>計時：</b>Test 1、Test 2 依 datasheet 各施加 2 分鐘；Meister 掃頻總時間依「每 decade ≥ 5 分鐘」計算，可用倍速縮短觀看時間。</li>
+</ol>
+<h3>指標定義</h3>
+<ul>
+<li><b>RMS：</b>波形的有效值；Flat curve 必須維持等於 Vr。</li>
+<li><b>峰值比：</b>測試波形峰值 ÷ 純正弦峰值（√2·Vr）。&lt;1 表示削頂，&gt;1 表示過衝。</li>
+<li><b>THD：</b>總諧波失真，所有非基波成分的 RMS ÷ 基波 RMS。</li>
+<li><b>Ky：</b>Flat curve 中正弦部分的放大倍數，使削頂後 RMS 仍為 Vr。</li>
+<li><b>間諧波：</b>頻率不是 f1 整數倍的成分，例如 60 Hz 系統中的 0.5 f1 = 30 Hz 或 2.2 f1 = 132 Hz。</li>
+</ul>
+<p class="warn note"><b>限制：</b>本工具為教學模擬，不是 IEC 61000-4-13 的波形驗證工具。Flat curve 削頂比例與 Meister 位準取自你的 datasheet；Over swing 預設值與相位需依標準 Table 8 核對。實際測試以可程式化交流電源產生，市電量測須由合格人員使用隔離差動探棒或功率分析儀進行。</p>
+</div>
+</main>
+<script>
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg',TAU=2*Math.PI;
+let tab='flat',playing=false,raf=0,phase=0,last=null;
+let sweep={on:false,i:0,remain:0,last:null},timer={on:false,remain:120,last:null};
+const num=(el,d,lo,hi)=>{const v=el.valueAsNumber;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
+function f1(){return Number($('f1').value);} function vr(){return num($('vr'),120,12,480);}
+// Meister points
+function meisterPoints(){const F=f1(),pts=[];const add=(a,b,s)=>{for(let k=a;k<=b+1e-9;k=Math.round((k+s)*100)/100){if(!pts.length||Math.abs(pts[pts.length-1]-k)>1e-6)pts.push(k);}};
+ add(0.33,2,0.1);add(2,10,0.2);add(10,20,0.2);add(20,40,0.5);
+ return pts.map(k=>{const f=k*F;const lvl=k<=2?3:k<=10?9:4500/f;return {k,f,lvl};});}
+let MP=meisterPoints();
+function setupSlider(){MP=meisterPoints();$('mk').max=MP.length-1;if(+$('mk').value>MP.length-1)$('mk').value=0;}
+// components: list of {h (multiple of f1), a (fraction of fundamental rms), p (rad)}
+function flatClip(){return $('fclass').value==='custom'?num($('fclip'),90,50,100)/100:Number($('fclass').value)/100;}
+function flatShape(x,c){const s=Math.sin(x);return Math.max(-c,Math.min(c,s));}
+function flatKy(c){let s=0,N=4000;for(let i=0;i<N;i++){const v=flatShape(TAU*i/N,c);s+=v*v;}return Math.sqrt(0.5/(s/N));}
+function comps(){
+ if(tab==='over'){return [{h:1,a:1,p:0},{h:3,a:num($('h3'),4,0,20)/100,p:num($('p3'),180,0,360)*Math.PI/180},{h:5,a:num($('h5'),3,0,20)/100,p:num($('p5'),0,0,360)*Math.PI/180}];}
+ if(tab==='meister'){const m=MP[+$('mk').value];return [{h:1,a:1,p:0},{h:m.k,a:m.lvl/100*num($('mscale'),100,0,300)/100,p:0}];}
+ return null;}
+function wave(x){// x = fundamental angle; returns per-unit of sqrt2*Vr
+ if(tab==='flat'){const c=flatClip(),k=flatKy(c);return k*flatShape(x,c);}
+ return comps().reduce((s,c)=>s+c.a*Math.sin(c.h*x+c.p),0);}
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e;}
+const scope=$('scope'),spec=$('spec');
+// static scope frame
+const X0=40,X1=630,Y0=130,YS=80;
+(function(){for(let i=0;i<=8;i++){const x=X0+(X1-X0)*i/8;el('line',{x1:x,y1:20,x2:x,y2:240,stroke:'#264257'},scope);}
+ for(let j=-2;j<=2;j++){const y=Y0+j*50;el('line',{x1:X0,y1:y,x2:X1,y2:y,stroke:'#264257'},scope);}
+ el('line',{x1:X0,y1:Y0-YS,x2:X1,y2:Y0-YS,stroke:'#9aa9b8','stroke-dasharray':'2 4'},scope);
+ el('line',{x1:X0,y1:Y0+YS,x2:X1,y2:Y0+YS,stroke:'#9aa9b8','stroke-dasharray':'2 4'},scope);})();
+const refP=el('path',{fill:'none',stroke:'#6fd6ff','stroke-width':1.4,'stroke-dasharray':'5 4'},scope);
+const tstP=el('path',{fill:'none',stroke:'#ffad5c','stroke-width':2.2},scope);
+const lblTop=el('text',{x:2,y:Y0-YS+4},scope),lblBot=el('text',{x:2,y:Y0+YS+4},scope),lblT=el('text',{x:X1,y:256,'text-anchor':'end'},scope);
+el('text',{x:2,y:Y0+4},scope).textContent='0';
+function drawScope(){const cyc=+$('cyc').value,N=700,V=vr();let r='',t='';
+ for(let i=0;i<=N;i++){const x=phase+TAU*cyc*i/N,px=(X0+(X1-X0)*i/N).toFixed(1);
+  const w=Math.max(-1.45,Math.min(1.45,wave(x)));
+  r+=(i?'L':'M')+px+','+(Y0-YS*Math.sin(x)).toFixed(1);t+=(i?'L':'M')+px+','+(Y0-YS*w).toFixed(1);}
+ refP.setAttribute('d',r);tstP.setAttribute('d',t);
+ const pk=(Math.SQRT2*V).toFixed(0);lblTop.textContent='+'+pk;lblBot.textContent='−'+pk;
+ lblT.textContent=cyc+' 週期 = '+(cyc/f1()*1000).toFixed(1)+' ms';}
+function drawSpec(){spec.replaceChildren();const H=170,L=40,R=630;
+ el('line',{x1:L,y1:H,x2:R,y2:H,stroke:'#8299ad'},spec);
+ let bars=[];
+ if(tab==='flat'){const c=flatClip(),k=flatKy(c),N=2048;// Fourier of odd harmonics
+  for(let h=1;h<=15;h+=2){let b=0;for(let i=0;i<N;i++){const x=TAU*i/N;b+=k*flatShape(x,c)*Math.sin(h*x);}b=2*b/N;if(Math.abs(b)>1e-4)bars.push({h,a:Math.abs(b)});}}
+ else bars=comps().map(c=>({h:c.h,a:c.a}));
+ const maxH=tab==='meister'?40:16,fund=bars.find(b=>Math.abs(b.h-1)<1e-9);const fa=fund?fund.a:1;
+ for(let k=0;k<=maxH;k+= (maxH>20?5:1)){const x=L+(R-L)*k/maxH;el('text',{x,y:H+16,'text-anchor':'middle'},spec).textContent=k+'f1';}
+ // scale: fundamental shown truncated
+ const scaleMax=Math.max(10,...bars.filter(b=>b!==fund).map(b=>b.a/fa*100))*1.15;
+ bars.forEach(b=>{const x=L+(R-L)*b.h/maxH,pct=b.a/fa*100,isF=b===fund;
+  const h=isF?H-12:(H-12)*pct/scaleMax;el('rect',{x:x-5,y:H-h,width:10,height:h,fill:isF?'#6fd6ff':'#ffad5c'},spec);
+  el('text',{x,y:Math.max(12,H-h-4),'text-anchor':'middle'},spec).textContent=isF?'基波 100%':pct.toFixed(pct<1?2:1)+'%';});
+ el('text',{x:R,y:12,'text-anchor':'end'},spec).textContent='基波長條已截斷；縱軸為 % 基波';}
+function metrics(){const N=6000,V=vr();let s=0,pk=0;const span=tab==='meister'?TAU*100:TAU;
+ for(let i=0;i<N;i++){const w=wave(phase+span*i/N);s+=w*w;pk=Math.max(pk,Math.abs(w));}
+ const rmsPU=Math.sqrt(s/N)*Math.SQRT2;$('kRms').textContent=(rmsPU*V).toFixed(1)+' V';
+ $('kPk').textContent=(pk*Math.SQRT2*V).toFixed(1)+' V';$('kRatio').textContent=(pk*100).toFixed(1)+' %';
+ let thd;if(tab==='flat'){const c=flatClip(),k=flatKy(c),M=2048;let b1=0;for(let i=0;i<M;i++){const x=TAU*i/M;b1+=k*flatShape(x,c)*Math.sin(x);}b1=2*b1/M;thd=Math.sqrt(Math.max(0,rmsPU*rmsPU-b1*b1))/b1;}
+ else{const cs=comps();thd=Math.sqrt(cs.slice(1).reduce((a,c)=>a+c.a*c.a,0));}
+ $('kThd').textContent=(thd*100).toFixed(2)+' %';
+ $('kyBox').hidden=tab!=='flat';if(tab==='flat')$('kKy').textContent=flatKy(flatClip()).toFixed(4);}
+function sweepInfo(){const m=MP[+$('mk').value],F=f1();const tot=300*Math.log10(40/0.33);
+ $('sinfo').textContent='第 '+(+$('mk').value+1)+' / '+MP.length+' 點：'+m.k.toFixed(2)+' f1 = '+m.f.toFixed(1)+' Hz，位準 '+m.lvl.toFixed(2)+' % Vr（'+(m.lvl/100*vr()).toFixed(2)+' V rms）'+(Math.abs(m.k-Math.round(m.k))<1e-9?'｜整數倍＝諧波':'｜非整數倍＝間諧波')+(sweep.on?'｜本點剩餘 '+sweep.remain.toFixed(1)+' s（真實時間）':'')+'。全程依每 decade 5 分鐘約 '+(tot/60).toFixed(1)+' 分鐘。';
+ $('sprog').max=MP.length-1;$('sprog').value=+$('mk').value;}
+function dwellFor(i){const a=MP[i],b=MP[Math.min(i+1,MP.length-1)];return i+1<MP.length?300*Math.log10(b.k/a.k):0;}
+function redraw(){drawScope();drawSpec();metrics();if(tab==='meister')sweepInfo();}
+function loop(t){const dt=last==null?0:Math.min(0.1,(t-last)/1000);last=t;
+ if(playing)phase=(phase+dt*TAU*0.5)%(TAU*1000);
+ const sp=+$('speed').value;
+ if(sweep.on){sweep.remain-=dt*sp;if(sweep.remain<=0){const i=+$('mk').value;if(i>=MP.length-1){sweep.on=false;$('sweep').textContent='重新掃頻';}else{$('mk').value=i+1;sweep.remain=dwellFor(i+1);drawSpec();}}}
+ if(timer.on){timer.remain-=dt*sp;if(timer.remain<=0){timer.on=false;timer.remain=0;timer.fresh=true;$('timer').textContent='開始施加計時（Test 1/2）';$('tinfo').textContent='施加時間完成，請記錄 EUT 反應。';}else $('tinfo').textContent='剩餘 '+timer.remain.toFixed(1)+' s（倍速 ×'+sp+'）';}
+ drawScope();if(tab==='meister')sweepInfo();
+ if(playing||sweep.on||timer.on)raf=requestAnimationFrame(loop);else{last=null;metrics();}}
+function kick(){cancelAnimationFrame(raf);last=null;raf=requestAnimationFrame(loop);}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;
+ document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
+ document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==tab);
+ sweep.on=false;$('sweep').textContent='開始自動掃頻';$('timer').disabled=tab==='meister';redraw();}));
+$('fclass').addEventListener('change',()=>{if($('fclass').value!=='custom')$('fclip').value=$('fclass').value;redraw();});
+$('fclip').addEventListener('input',()=>{$('fclass').value='custom';redraw();});
+['vr','h3','p3','h5','p5','mscale','mk','cyc'].forEach(id=>$(id).addEventListener('input',redraw));
+$('f1').addEventListener('change',()=>{setupSlider();redraw();});
+$('play').addEventListener('click',()=>{playing=!playing;$('play').textContent=playing?'暫停波形':'播放波形';kick();});
+$('sweep').addEventListener('click',()=>{if(sweep.on){sweep.on=false;$('sweep').textContent='繼續掃頻';sweepInfo();return;}
+ if(+$('mk').value>=MP.length-1)$('mk').value=0;sweep.on=true;sweep.remain=dwellFor(+$('mk').value);$('sweep').textContent='暫停掃頻';if(!playing){playing=true;$('play').textContent='暫停波形';}kick();});
+$('sweepStop').addEventListener('click',()=>{sweep.on=false;$('mk').value=0;$('sweep').textContent='開始自動掃頻';redraw();});
+$('timer').addEventListener('click',()=>{if(timer.on){timer.on=false;$('timer').textContent='繼續計時';return;}if(timer.remain<=0||!timer.on&&timer.fresh!==false){timer.remain=num($(tab==='over'?'odur':'fdur'),120,1,3600);timer.fresh=false;}timer.on=true;$('timer').textContent='暫停計時';kick();});
+$('opreset').addEventListener('change',()=>{const v=$('opreset').value;if(v==='peak'){$('p3').value=180;$('p5').value=0;}if(v==='flat'){$('p3').value=0;$('p5').value=180;}redraw();});
+['p3','p5'].forEach(id=>$(id).addEventListener('input',()=>{$('opreset').value='';}));
+['fdur','odur'].forEach(id=>$(id).addEventListener('change',()=>{timer.on=false;timer.fresh=true;$('timer').textContent='開始施加計時（Test 1/2）';$('tinfo').textContent='';}));
+function mcalc(){const tot=300*Math.log10(MP[MP.length-1].k/MP[0].k),F=f1();$('mcalc').textContent='目前 f1 = '+F+' Hz：共 '+MP.length+' 個頻點，'+MP[0].f.toFixed(1)+'–'+MP[MP.length-1].f.toFixed(0)+' Hz；最少掃頻時間約 '+(tot/60).toFixed(1)+' 分鐘。10 f1 處位準 = 4500/'+(10*F)+' = '+(4500/(10*F)).toFixed(2)+' %，40 f1 處 = '+(4500/(40*F)).toFixed(2)+' %。';}
+$('f1').addEventListener('change',mcalc);mcalc();
+setupSlider();redraw();
+})();
+</script></body></html>
