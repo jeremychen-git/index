@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>H.25.5.2｜AC 電壓變動互動模擬</title><style>
+:root{color-scheme:light dark;--bg:#edf3f8;--card:#fff;--ink:#172b43;--muted:#465c73;--line:#8399ad;--accent:#1755a3;--on:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:clamp(12px,4vw,36px)}h1{font-size:clamp(1.55rem,4vw,2.4rem);line-height:1.2;margin:.2em 0}h2{font-size:1.2rem;margin:.1em 0 .6em}.tag,.note{font-size:.88rem;color:var(--muted)}.card{background:var(--card);border-radius:16px;padding:clamp(12px,3vw,24px);margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}label{display:grid;gap:4px;align-content:start;font-size:.88rem;font-weight:650}input,select,button,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 9px}input,select,textarea{width:100%;min-width:0}button{cursor:pointer}button.primary{background:var(--accent);color:var(--on);border-color:transparent}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.read{border:1px solid var(--line);border-radius:8px;padding:8px}.read strong{display:block;font-size:1.1rem}svg{display:block;width:100%;height:auto;background:#0b1c2d;border-radius:10px}svg text{fill:#e2eefb;font:15px system-ui,sans-serif}svg path,svg line{vector-effect:non-scaling-stroke}dt{font-weight:700;margin-top:.7em}dd{margin:0}li{margin:.35em 0}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{--bg:#172437;--card:#23354c;--ink:#edf5ff;--muted:#c0d0e4;--line:#8aa0b8;--accent:#a3ceff;--on:#15263a}}
+</style></head><body><main><div class="tag">H.25.5.2 · VOLTAGE VARIATION TEST · AC SUPPLY ONLY</div><h1>AC 電壓變動測試</h1><p>沿用 120 V、60 Hz 的溫控器例子。和 H.25.5.1 的突然驟降不同，這裡讓 EUT 的 <strong>L–N 供電振幅逐步降低、保持，再逐步恢復</strong>。頻率不變，也不透過 CDN 注入 RF。</p>
+<section class="card" aria-labelledby="controls"><h2 id="controls">1｜設定測試條件</h2><div class="grid">
+<label>額定電壓 Vr（V RMS）<input id="vr" type="number" min="1" max="1000" step="any" value="120"></label>
+<label>供電頻率<select id="freq"><option value="60">60 Hz</option><option value="50">50 Hz</option></select></label>
+<label>測試流程／低壓目標<select id="level"><option value="sequence">連續：40% Vr 一次 → 0% Vr 一次</option><option value="40">40% Vr｜剩下 40%</option><option value="0">0% Vr｜降至零</option><option value="custom">自訂（教學）</option></select></label>
+<label id="customLabel" hidden>自訂目標（% Vr）<input id="custom" type="number" min="0" max="100" step="any" value="70"></label>
+<label>降壓時間（s）<input id="down" type="number" min="0.1" max="20" step="any" value="2"></label>
+<label>低壓保持（s）<input id="hold" type="number" min="0.1" max="20" step="any" value="1"></label>
+<label>回升時間（s）<input id="up" type="number" min="0.1" max="20" step="any" value="2"></label>
+<label>變動方式<select id="shape"><option value="linear">連續線性降壓／回升</option><option value="step">線性降壓／過零階梯回升</option></select></label>
+<label id="stepLabel" hidden>每步上限（% Vr）<input id="step" type="number" min="0.1" max="10" step="any" value="10"></label>
+<label id="repsLabel">每個位準施加次數（單項模式）<input id="reps" type="number" min="1" max="12" step="1" value="3"></label>
+<label>循環間隔（s）<input id="gap" type="number" min="0" max="60" step="any" value="10"></label>
+<label>播放速度<select id="speed"><option value="1">×1</option><option value="2" selected>×2</option><option value="5">×5</option></select></label>
+</div><p id="notice" class="note" role="status"></p><div class="row"><button id="both" type="button">套用連續測試預設</button><button id="p40" type="button">套用 40% Vr 預設</button><button id="p0" type="button">套用 0% Vr 預設</button><button id="reset" type="button">重設全部</button></div></section>
+<section class="card" aria-labelledby="scope"><h2 id="scope">2｜播放並觀察 L–N 波形</h2>
+<div class="grid"><div class="read">低壓目標<strong id="target"></strong></div><div class="read">完整序列時間（含間隔）<strong id="eventTime"></strong></div><div class="read">游標處的振幅設定<strong id="now"></strong></div></div>
+<h3>全程電壓位準（V RMS 設定值）</h3><svg viewBox="0 0 640 205" role="img" aria-label="供電振幅設定隨時間變化，依序降壓、保持及回升"><path d="M72 30H610V155H72Z M72 92.5H610" fill="none" stroke="#45617a"/><path id="profile" fill="none" stroke="#ffb665" stroke-width="2.5"/><line id="cursor" y1="27" y2="157" stroke="#fff"/><text id="rated" x="66" y="35" text-anchor="end"></text><text x="66" y="159" text-anchor="end">0</text><text x="72" y="181">0 s</text><text id="end" x="610" y="181" text-anchor="end"></text><text x="340" y="200" text-anchor="middle">完整序列的模擬時間</text></svg>
+<h3>游標附近的瞬時 AC 波形（V）</h3><svg viewBox="0 0 640 176" role="img" aria-label="四個市電週期的局部正弦波，藍色虛線為額定參考，橘線為測試波形"><path d="M72 20H610V140H72Z M72 80H610" fill="none" stroke="#45617a"/><path id="reference" fill="none" stroke="#84d9ff" stroke-dasharray="5 4"/><path id="wave" fill="none" stroke="#ffb665" stroke-width="2"/><line x1="341" x2="341" y1="20" y2="140" stroke="#fff" opacity=".55"/><text id="peak" x="66" y="27" text-anchor="end"></text><text x="66" y="85" text-anchor="end">0</text><text id="npeak" x="66" y="139" text-anchor="end"></text><text id="zoom" x="610" y="163" text-anchor="end"></text></svg>
+<p class="note">橘線是測試波形；藍色虛線是額定正弦波。下圖以游標為中心放大四個週期。間隔期間維持額定電壓，包含從 40% Vr 切換到 0% Vr 前的間隔。拖曳游標會停止播放並查看指定時間。</p>
+<label>拖曳游標查看完整序列<input id="seek" type="range" min="0" max="1000" step="1" value="0"></label><div class="row"><button id="play" class="primary" type="button">播放測試序列</button><button id="pause" type="button" disabled>暫停</button><button id="stop" type="button" disabled>停止</button></div><p id="status" role="status"></p><p id="clock" class="note"></p><label>EUT 觀察紀錄（不會儲存）<textarea rows="2" maxlength="500" placeholder="例如：低壓時輸出是否改變，回升時是否重啟或誤動作"></textarea></label></section>
+<section class="card" aria-labelledby="guide"><h2 id="guide">3｜測試標準與參數定義</h2>
+<p><strong>產品要求與基本方法：</strong>本頁預設取自 <cite>UL 60730-1-XACN-Datasheet-ULID-021750_EMC</cite> 的 H.25.5.2（Applied Levels、Test Procedure）。該資料表引用 <strong>IEC 61000-4-11</strong> 作為設備、配置及程序的基本方法。以下是該資料表的設定，不是 IEC 61000-4-11 對所有產品的通用位準。</p>
+<dl><dt>Vr、供電頻率與低壓目標</dt><dd>Vr 是額定供電的 RMS 基準；50／60 Hz 決定正弦波週期與過零間距。目標 40% Vr 是<strong>剩下 40%、下降 60%</strong>；120 V 時為 48 V RMS。0% Vr 則是降到 0 V 後保持，再回升。120 V、60 Hz 是示範，不代表專案額定條件。</dd>
+<dt>降壓、保持與回升時間</dt><dd>40% Vr 與 0% Vr 均為 <strong>2 s ±20% → 1 s ±20% → 2 s ±20%</strong>，各段分別對應 1.6–2.4 s、0.8–1.2 s、1.6–2.4 s。±20% 是<strong>時間容差</strong>，不是電壓容差。名義單次變動為 5 s，不含循環間隔。</dd>
+<dt>連續斜坡與過零階梯</dt><dd>連續模式以固定速率改變振幅。資料表允許需要時以階梯回升，步階在市電過零處切換，每步不大於 10% Vr；小於 1% Vr 的步階視為等速變動。本工具以等幅階梯示意，將切換點分配到半週期網格，並把回升時間調整至最接近的過零點。畫面顯示實際模擬回升時間與每步幅度；若時間不足以安排所需步數，請延長回升時間或提高每步上限。</dd>
+<dt>施加次數與間隔</dt><dd>在具代表性的運轉模式下，資料表要求每個指定位準各施加 3 次，循環之間隔 10 s。連續教學模式只做 40% Vr 一次，再做 0% Vr 一次。兩次之間維持額定供電，間隔可調，預設 10 s；最後一次結束後不加間隔。這是簡化示範，不取代資料表所列的施加次數；倍速只影響觀看時間。</dd></dl>
+<h3>建議操作</h3><ol><li>按「套用連續測試預設」，再播放。以 120 V 為例，先看 120 → 48 → 120 V RMS 一次，再看 120 → 0 → 120 V RMS 一次。預設共兩次各 5 秒的變動，中間維持額定供電 10 秒，模擬時間 20 秒。</li><li>可用 40% Vr 或 0% Vr 的單項預設比較。0% Vr 的低壓保持段為平線，但前後仍有斜坡，不是 H.25.5.1 的瞬間切換。</li><li>切到「過零階梯回升」，暫停或拖曳到回升段，對照上圖的階梯與下圖的正弦波。</li></ol>
+<p><strong>實驗室判讀：</strong>先確認 EUT 在代表性模式下正常運作，記錄降壓、低壓及恢復時的輸出、重啟、誤動作與安全功能。正式測試前須核對專案採用的標準版次、適用 Part 2、供電條件與判定準則。此為單相理想波形教學，不控制儀器、不模擬 EUT 反應，也不判定合格。</p></section><noscript>請啟用 JavaScript 以使用動畫。</noscript></main>
+<script>
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function model(c){const h=1/(2*c.f),b=c.d+c.k,delta=100-c.l;const n=c.step&&delta>0?Math.ceil(delta/c.s-1e-10):0;
+ const start=n?Math.ceil((b-1e-9)/h):0,end=n?Math.round((b+c.u)/h):0;
+ const ok=!n||end-start+1>=n&&end*h>b+1e-9;
+ const cuts=n&&ok?Array.from({length:n},(_,i)=>(start+Math.floor((i+1)*(end-start+1)/n)-1)*h):[];
+ const finish=cuts.length?cuts.at(-1):b+c.u;
+ function level(t){if(t<0)return 100;if(t<c.d)return 100-delta*t/c.d;if(t<b)return c.l;if(cuts.length){let lo=0,hi=cuts.length;while(lo<hi){const m=(lo+hi)>>1;if(cuts[m]<=t+1e-10)lo=m+1;else hi=m;}return c.l+delta*lo/cuts.length;}return c.l+delta*clamp((t-b)/c.u,0,1);}
+ return {b,finish,cuts,ok,level,actual:finish-b};}
+
+function sequence(c){
+ const levels=c.l==='sequence'?[40,0]:[c.l], entries=[];
+ let t=0,ok=true;
+ for(const l of levels){const m=model({...c,l});ok=ok&&m.ok;
+  for(let j=0;j<c.r;j++){if(entries.length)t+=c.g;entries.push({l,m,start:t,end:t+m.finish,j:j+1});t+=m.finish;}}
+ function at(s){let i=0;while(i+1<entries.length&&entries[i+1].start<=s)i++;
+  const e=entries[i],local=s-e.start,waiting=i+1<entries.length&&s>=e.end;
+  return {e,i,local,waiting,level:waiting?100:e.m.level(local),left:waiting?entries[i+1].start-s:0};}
+ return {entries,total:t,ok,at};}
+(()=>{const q=id=>document.getElementById(id),text=(id,s)=>q(id).textContent=s,at=(id,k,v)=>q(id).setAttribute(k,v),fmt=(x,n=2)=>Number(x.toFixed(n)).toString();
+const defaults={vr:120,freq:60,level:'sequence',custom:70,down:2,hold:1,up:2,shape:'linear',step:10,reps:3,gap:10,speed:2};
+const num=id=>{const e=q(id),v=e.valueAsNumber;return Number.isFinite(v)?clamp(v,+e.min,+e.max):defaults[id];};
+let c,seq,t=0,state='idle',id=0,last=null;
+const X=72,W=538,x=s=>X+W*s/seq.total,y=p=>155-1.25*p;
+function profile(){let d=`M${X} ${y(100)}`;
+ for(const e of seq.entries){const {l,m,start}=e;d+=`H${x(start)}L${x(start+c.d)} ${y(l)}H${x(start+m.b)}`;
+  if(m.cuts.length)m.cuts.forEach((s,j)=>{d+=`H${x(start+s)}V${y(l+(100-l)*(j+1)/m.cuts.length)}`;});else d+=`L${x(e.end)} ${y(100)}`;}
+ at('profile','d',d);text('rated',fmt(c.v));text('end',fmt(seq.total,3)+' s');}
+function draw(){const z=seq.at(t),e=z.e;at('cursor','x1',x(t));at('cursor','x2',x(t));q('seek').value=Math.round(1000*t/seq.total);text('target',fmt(c.v*e.l/100)+' V RMS（'+fmt(e.l)+'% Vr）');text('now',fmt(c.v*z.level/100)+' V RMS');
+ let a='',b='';const span=4/c.f;for(let j=0;j<=320;j++){const s=t+span*(j/320-.5),u=X+W*j/320,k=Math.sin(2*Math.PI*c.f*s),l=seq.at(s).level;a+=(j?'L':'M')+u.toFixed(2)+' '+(80-56*k).toFixed(2);b+=(j?'L':'M')+u.toFixed(2)+' '+(80-.56*l*k).toFixed(2);}at('reference','d',a);at('wave','d',b);const peak=fmt(Math.SQRT2*c.v,1);text('peak','+'+peak);text('npeak','−'+peak);text('zoom','4 週期｜'+fmt(span*1000)+' ms');
+ const next=seq.entries[z.i+1],stage=z.waiting?(next.l!==e.l?'換位準前等待':'循環間等待'):t>=seq.total?'已恢復':z.local<c.d?'降壓':z.local<e.m.b?'低壓保持':'回升';
+ text('clock',fmt(e.l)+'% Vr｜本組 '+e.j+'／'+c.r+' 次｜全程 '+(z.i+1)+'／'+seq.entries.length+' 次｜'+stage+(z.waiting?' '+fmt(z.left)+' s':'')+'｜'+fmt(t,2)+'／'+fmt(seq.total,2)+' s');}
+function buttons(){q('play').disabled=state!=='idle'||!seq.ok;q('pause').disabled=state==='idle';q('stop').disabled=state==='idle';text('pause',state==='paused'?'繼續':'暫停');}
+function stop(){cancelAnimationFrame(id);last=null;state='idle';}
+function configure(){stop();t=0;const selected=q('level').value;c={v:num('vr'),f:+q('freq').value,l:selected==='sequence'?selected:selected==='custom'?num('custom'):+selected,d:num('down'),k:num('hold'),u:num('up'),step:q('shape').value==='step',s:num('step'),r:selected==='sequence'?1:Math.round(num('reps')),g:num('gap')};seq=sequence(c);
+ q('repsLabel').hidden=selected==='sequence';q('customLabel').hidden=selected!=='custom';q('stepLabel').hidden=!c.step;
+ const msg=selected==='sequence'?['連續教學：40% Vr 與 0% Vr 各施加一次。']:[];if(!seq.ok)msg.push('至少一組的回升時間不足以安排過零步階。該組暫以線性預覽，調整後才能播放。');else if(c.step)msg.push([...new Map(seq.entries.map(e=>[e.l,e])).values()].filter(e=>e.m.cuts.length).map(e=>fmt(e.l)+'% Vr：'+e.m.cuts.length+' 步，每步 '+fmt((100-e.l)/e.m.cuts.length,3)+'% Vr，回升 '+fmt(e.m.actual,4)+' s').join('；'));
+ if(selected==='custom'||c.d<1.6||c.d>2.4||c.k<.8||c.k>1.2||seq.entries.some(e=>e.m.actual<1.6-1e-8||e.m.actual>2.4+1e-8)||(selected!=='sequence'&&c.r!==3)||c.g!==10)msg.push('目前條件偏離資料表設定或時間容差，僅供教學。');
+ if(Object.keys(defaults).some(k=>q(k).type==='number'&&!q(k).closest('label').hidden&&(!q(k).validity.valid||q(k).value==='')))msg.push('請輸入有效數值；預覽使用預設值或範圍內的值。');
+ text('notice',msg.filter(Boolean).join(' '));text('eventTime',fmt(seq.total,4)+' s');text('status','預覽：可拖曳游標或播放。');profile();draw();buttons();}
+function tick(now){if(state!=='run')return;const dt=last===null?0:Math.min(.1,(now-last)/1000)*+q('speed').value;last=now;t=Math.min(seq.total,t+dt);draw();if(t>=seq.total){stop();buttons();text('status','序列完成。請記錄 EUT 反應。');return;}id=requestAnimationFrame(tick);}
+q('play').onclick=()=>{if(!seq.ok)return;t=0;last=null;state='run';buttons();draw();text('status','播放中。');id=requestAnimationFrame(tick);};
+q('pause').onclick=()=>{if(state==='run'){cancelAnimationFrame(id);state='paused';text('status','已暫停。');}else if(state==='paused'){state='run';last=null;text('status','播放中。');id=requestAnimationFrame(tick);}buttons();};
+q('stop').onclick=()=>{stop();buttons();text('status','已停止。');};
+q('seek').oninput=()=>{const p=+q('seek').value/1000;stop();t=p*seq.total;draw();buttons();text('status','手動查看完整序列。');};
+Object.keys(defaults).filter(k=>k!=='speed').forEach(k=>{q(k).addEventListener('input',configure);if(q(k).type==='number')q(k).addEventListener('change',()=>{q(k).value=k==='reps'?Math.round(num(k)):num(k);configure();});});
+function preset(l){Object.entries({level:l,down:2,hold:1,up:2,reps:3,gap:10,shape:'linear',step:10}).forEach(([k,v])=>q(k).value=v);configure();}
+q('both').onclick=()=>preset('sequence');q('p40').onclick=()=>preset(40);q('p0').onclick=()=>preset(0);q('reset').onclick=()=>{Object.entries(defaults).forEach(([k,v])=>q(k).value=v);configure();};configure();
+})();
+</script></body></html>
